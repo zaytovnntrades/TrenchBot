@@ -1,6 +1,6 @@
 # Trading Journal
 
-Paper trading only. Coach adds one entry per session (see .claude/agents/coach.md).
+Live at Robinhood since 2026-12-01 (paper before that). Coach adds one entry per session (see .claude/agents/coach.md).
 
 ## 2026-11-18
 - Shortlist: NVDA (earnings gap, opening-range breakout watch)
