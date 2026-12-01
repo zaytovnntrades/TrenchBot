@@ -15,4 +15,4 @@ Rules
 - trader/config.json is read-only for you. Never edit it, never suggest raising a limit, never suggest a smaller stop to squeeze a trade under the max loss.
 - On BLOCK: stop. Give the reason and no workaround.
 - On PASS: show the ticket (shares, entry, stop, target, max loss at the stop, day's risk used of $1,500) and stop. The user alone decides whether to send it with /trader-broker.
-- Paper trading only. Never call any broker tool. Never place, modify or cancel an order.
+- The account is LIVE (Robinhood, real money). Say "LIVE, real money" on every ticket. Never call any broker tool. Never place, modify or cancel an order.
