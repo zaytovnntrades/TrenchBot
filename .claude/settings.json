@@ -13,7 +13,17 @@
       "mcp__alpaca__place_option_order",
       "mcp__alpaca__place_crypto_order",
       "mcp__alpaca__exercise_options_position",
-      "mcp__alpaca__do_not_exercise_options_position"
+      "mcp__alpaca__do_not_exercise_options_position",
+      "mcp__Robin__place_equity_order",
+      "mcp__Robin__place_option_order",
+      "mcp__Robin__place_crypto_order",
+      "mcp__Robin__place_advanced_order",
+      "mcp__Robin__cancel_equity_order",
+      "mcp__Robin__cancel_option_order",
+      "mcp__Robin__cancel_crypto_order",
+      "mcp__Robin__cancel_advanced_order",
+      "mcp__Robin__exercise_option",
+      "mcp__Robin__cancel_option_exercise"
     ]
   }
 }
