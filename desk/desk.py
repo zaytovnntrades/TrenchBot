@@ -203,6 +203,16 @@ def scout(cfg, st):
                 mints.append(t.get("tokenAddress"))
     except Exception as e:
         print(f"  SCOUT: DexScreener profile feed failed ({e})")
+    for q in ("pumpswap", "pumpfun"):  # recent pairs on the two DEXes
+        try:
+            res = http_json(f"{DEX}/latest/dex/search?" + urllib.parse.urlencode({"q": q}))
+            cutoff = (time.time() - 24 * 3600) * 1000
+            for p in res.get("pairs") or []:
+                if (p.get("chainId") == "solana" and p.get("dexId") in c["dex_ids"]
+                        and (p.get("pairCreatedAt") or 0) >= cutoff):
+                    mints.append(p.get("baseToken", {}).get("address"))
+        except Exception as e:
+            print(f"  SCOUT: DexScreener search '{q}' failed ({e})")
     seen = set(st["seen_today"]) | set(st["positions"])
     mints = [m for m in dict.fromkeys(mints) if m and m not in seen][: c["max_candidates_per_pass"]]
     pairs = dex_pairs(mints)
