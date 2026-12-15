@@ -6,8 +6,9 @@ Agents, one job each, all report to DESK (this file's main loop):
   SAFETY    mint + freeze revoked, LP burned 100%, top-10 <= 25%, dev <= 5%,
             sell simulation passes with tax <= 1%
   CLUSTER   bundled launches, wallets funded from one source, copycat tickers
-  RISK      2% size, -12% stop, 20-min time stop, -8% daily loss cap,
+  RISK      2% size, -12% stop, 20-min time stop if |move| < 5%, -8% daily loss cap,
             no averaging down, no same-day re-entry after a stop
+  GROK      take-profit call on winners (numbers only, HOLD on any error)
   EXECUTOR  paper fills from live Jupiter quotes, 3% slippage, 1 retry
   LOG       every coin looked at: ticker, verdict, reason, PnL
 
@@ -354,10 +355,11 @@ def risk_gate(cfg, st, mint):
         return False, "RISK: already holding (never average down)", 0
     if mint in st["stopped_today"]:
         return False, "RISK: stopped out today (no re-entry)", 0
-    day_pnl_pct = st["day_realized_pnl_usd"] / st["day_start_balance_usd"] * 100
+    balance = st["balance_usd"] + sum(p["size_usd"] for p in st["positions"].values())
+    day_pnl_pct = st["day_realized_pnl_usd"] / balance * 100
     if day_pnl_pct <= c["daily_loss_cap_pct"]:
         return False, f"RISK: daily loss cap hit ({day_pnl_pct:.1f}%)", 0
-    size = round(st["balance_usd"] * c["entry_pct_of_balance"] / 100, 2)
+    size = round(balance * c["entry_pct_of_balance"] / 100, 2)
     if size > st["balance_usd"]:
         return False, "RISK: not enough paper cash", 0
     return True, f"RISK ok: size ${size} ({c['entry_pct_of_balance']}% of balance)", size
@@ -388,6 +390,42 @@ def execute(cfg, st, cand, size):
     return False, f"EXECUTOR: no fill after {1 + e['max_retries']} tries ({last})"
 
 
+def grok_take_profit(cfg, pos, pnl_pct, age_min, pair):
+    """Ask Grok HOLD or SELL for a position in profit. Numbers only: no token
+    name, description or socials are ever sent (rule 5). Any failure = HOLD."""
+    g = cfg.get("grok") or {}
+    if not g.get("enabled"):
+        return "HOLD", "Grok off"
+    pc = pair.get("priceChange") or {}
+    tx = (pair.get("txns") or {}).get("m5") or {}
+    facts = {
+        "pnl_pct": round(pnl_pct, 2), "minutes_held": round(age_min, 1),
+        "price_change_pct": {k: pc.get(k) for k in ("m5", "h1")},
+        "m5_buys": tx.get("buys"), "m5_sells": tx.get("sells"),
+        "volume_m5_usd": (pair.get("volume") or {}).get("m5"),
+        "liquidity_usd": (pair.get("liquidity") or {}).get("usd"),
+        "market_cap_usd": pair.get("marketCap"),
+        "hard_rules": "stop -12% and 20-min time stop are handled elsewhere",
+    }
+    body = {"model": g["model"], "temperature": 0, "messages": [
+        {"role": "system", "content": (
+            "You are the take-profit agent on a paper-trading Solana memecoin desk. "
+            "Given only these numbers about an open position, answer with one line: "
+            "'SELL: <short reason>' or 'HOLD: <short reason>'.")},
+        {"role": "user", "content": json.dumps(facts)}]}
+    try:
+        req = urllib.request.Request(
+            "https://api.x.ai/v1/chat/completions", data=json.dumps(body).encode(),
+            headers={**UA, "Content-Type": "application/json",
+                     "Authorization": "Bearer " + os.environ.get("XAI_API_KEY", "proxy")})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            text = json.loads(r.read().decode())["choices"][0]["message"]["content"].strip()
+    except Exception as e:
+        return "HOLD", f"Grok unreachable ({str(e)[:60]})"
+    call = "SELL" if text.upper().startswith("SELL") else "HOLD"
+    return call, re.sub(r"[\r\n,]", " ", text)[:120]
+
+
 def manage_positions(cfg, st):
     """Check stops on every open paper position."""
     if not st["positions"]:
@@ -407,12 +445,17 @@ def manage_positions(cfg, st):
             value = float(p["priceUsd"]) * pos["tokens_raw"] / 10 ** 6
         pnl_pct = (value / pos["size_usd"] - 1) * 100
         age = (now() - dt.datetime.fromisoformat(pos["opened"])).total_seconds() / 60
-        reason = None
+        reason, note = None, ""
         if pnl_pct <= c["stop_loss_pct"]:
             reason = f"stop {pnl_pct:.1f}% <= {c['stop_loss_pct']}%"
             st["stopped_today"].append(mint)
-        elif age >= c["time_stop_minutes"] and pnl_pct < c["time_stop_min_gain_pct"]:
-            reason = f"time stop: {age:.0f} min, only {pnl_pct:+.1f}%"
+        elif age >= c["time_stop_minutes"] and abs(pnl_pct) < c["time_stop_min_move_pct"]:
+            reason = f"time stop: {age:.0f} min, moved only {pnl_pct:+.1f}%"
+        elif pnl_pct > 0:
+            call, why = grok_take_profit(cfg, pos, pnl_pct, age, p)
+            note = f"  Grok: {why}"
+            if call == "SELL":
+                reason = f"take-profit (Grok): {why}"
         if reason:
             pnl = round(value - pos["size_usd"], 2)
             st["balance_usd"] = round(st["balance_usd"] + value, 2)
@@ -422,7 +465,7 @@ def manage_positions(cfg, st):
             del st["positions"][mint]
             log_coin(mint, pos["ticker"], "SOLD", f"EXIT ({reason})", pnl)
         else:
-            print(f"  HOLD   {pos['ticker']:<16} {pnl_pct:+.1f}% after {age:.0f} min")
+            print(f"  HOLD   {pos['ticker']:<16} {pnl_pct:+.1f}% after {age:.0f} min{note}")
 
 
 # --------------------------------------------------------------- desk
@@ -432,11 +475,8 @@ def one_pass(cfg, st):
     save_state(st)
     for cand in scout(cfg, st):
         m, t = cand["mint"], cand["ticker"]
-        ok_r, why_r, size = risk_gate(cfg, st, m)
-        if not ok_r:
-            log_coin(m, t, "SKIP", why_r)
-            continue
-        ok_s, why_s = safety(cfg, cand, size)
+        sim_size = st["balance_usd"] * cfg["risk"]["entry_pct_of_balance"] / 100
+        ok_s, why_s = safety(cfg, cand, sim_size)
         if not ok_s:
             log_coin(m, t, "SKIP", why_s)
             continue
@@ -444,8 +484,12 @@ def one_pass(cfg, st):
         if not ok_c:
             log_coin(m, t, "SKIP", why_c)
             continue
+        ok_r, why_r, size = risk_gate(cfg, st, m)
+        if not ok_r:
+            log_coin(m, t, "SKIP", why_r)
+            continue
         ok_e, why_e = execute(cfg, st, cand, size)
-        log_coin(m, t, "BUY" if ok_e else "SKIP", f"{why_e} | {why_s} | {why_c}")
+        log_coin(m, t, "BUY" if ok_e else "SKIP", f"{why_e} | {why_s} | {why_c} | {why_r}")
         save_state(st)
     save_state(st)
 

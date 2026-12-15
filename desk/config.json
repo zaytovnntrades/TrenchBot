@@ -24,8 +24,12 @@
     "entry_pct_of_balance": 2,
     "stop_loss_pct": -12,
     "time_stop_minutes": 20,
-    "time_stop_min_gain_pct": 5,
+    "time_stop_min_move_pct": 5,
     "daily_loss_cap_pct": -8
+  },
+  "grok": {
+    "enabled": true,
+    "model": "grok-4"
   },
   "executor": {
     "slippage_pct": 3,
