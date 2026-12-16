@@ -1,0 +1,22 @@
+{
+  "created_by": "trader-entry",
+  "symbol": "RKT",
+  "setup": "orb",
+  "side": "buy",
+  "date": "2026-12-16",
+  "status": "triggered",
+  "time": "9:55 AM",
+  "bar_start": "09:50",
+  "bar_index": 4,
+  "price": 15.27,
+  "level": 15.23,
+  "interval": "5m",
+  "opening_range": {
+    "high": 15.23,
+    "low": 14.97,
+    "minutes": 15
+  },
+  "source": "yahoo",
+  "checked_at": "2026-12-16T14:55:32Z",
+  "reason": "the 9:50 bar closed above the range high"
+}
