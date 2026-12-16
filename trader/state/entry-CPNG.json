@@ -1,0 +1,22 @@
+{
+  "created_by": "trader-entry",
+  "symbol": "CPNG",
+  "setup": "orb",
+  "side": "buy",
+  "date": "2026-12-16",
+  "status": "triggered",
+  "time": "11:50 AM",
+  "bar_start": "11:45",
+  "bar_index": 27,
+  "price": 17.37,
+  "level": 17.37,
+  "interval": "5m",
+  "opening_range": {
+    "high": 17.37,
+    "low": 17.11,
+    "minutes": 15
+  },
+  "source": "yahoo",
+  "checked_at": "2026-12-16T16:50:32Z",
+  "reason": "the 11:45 bar closed above the range high"
+}
