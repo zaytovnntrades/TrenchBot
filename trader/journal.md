@@ -10,3 +10,6 @@ Live at Robinhood since 2026-12-01 (paper before that). Coach adds one entry per
 - Rules: none broken
 - Lesson: waiting for a closed bar above the range high kept me out of a fading earnings gap.
 - Tomorrow: drop a setup once price closes below the opening-range low.
+
+## Standing rules
+- 2026-12-16: skip any trigger where the time machine leans to the stop (stop-first odds beat target-first).

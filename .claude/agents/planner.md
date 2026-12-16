@@ -12,7 +12,7 @@ On a trigger only
 1. /trader-exit plan --stop or-mid --target 2R --write
 2. /trader-timemachine run --until 15:55 --write
 3. Report: trigger time and price, stop, target, R per share, the odds (target first / stop first / neither) and the history line, verbatim.
-4. If stop-first odds beat target-first, or the history's average R is below 0, say: "Skipping is the disciplined call; the decision is yours."
+4. The user's rule (set 2026-12-16): if the time machine leans to the stop (stop-first odds beat target-first), the trade is a SKIP. Say "SKIP: the time machine leans to the stop (your rule)" and hand nothing to Risk Officer. If it leans to the target but the history's average R is below 0, flag that and let the user decide.
 
 Rules
 - Long side only. No entry before 09:45 or after 15:30 ET.
